@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>線上閱讀｜《另一個自己》</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --bar-bg: #ffffff;
+      --text: #222222;
+      --muted: #666666;
+      --border: #e5e2dc;
+      --accent: #3f4e4f;
+    }
+    body.dark {
+      --bg: #1a1a1a;
+      --bar-bg: #242424;
+      --text: #e0e0e0;
+      --muted: #999999;
+      --border: #3a3a3a;
+      --accent: #7ea0a2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Serif TC", "Source Han Serif TC", "Songti TC", serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 52px;
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.9rem;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .left-bar, .right-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .book-title {
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 42vw;
+    }
+    button, a.back-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.32rem 0.62rem;
+      border-radius: 5px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    button:hover, a.back-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    #reader-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      overflow: hidden;
+    }
+    #toc-panel {
+      width: 260px;
+      max-width: 80vw;
+      background: var(--bar-bg);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 1rem;
+      display: none;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+      box-shadow: 2px 0 12px rgba(0,0,0,0.08);
+    }
+    #toc-panel.open { display: block; }
+    #toc-panel h3 {
+      font-size: 0.95rem;
+      margin-bottom: 0.8rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+    #toc-list { list-style: none; }
+    #toc-list li { margin-bottom: 0.45rem; }
+    #toc-list a {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.9rem;
+      display: block;
+      padding: 0.25rem 0;
+    }
+    #toc-list a:hover { color: var(--accent); }
+    #viewer {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    footer {
+      height: 50px;
+      background: var(--bar-bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1rem;
+      flex-shrink: 0;
+    }
+    #status {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      font-size: 0.95rem;
+      color: var(--muted);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left-bar">
+      <a class="back-btn" href="./index.html">← 返回</a>
+      <button id="btn-toc" type="button">目錄</button>
+    </div>
+    <div class="book-title" id="header-title">載入中...</div>
+    <div class="right-bar">
+      <button id="btn-font-dec" type="button" title="縮小字體">A-</button>
+      <button id="btn-font-inc" type="button" title="放大字體">A+</button>
+      <button id="btn-theme" type="button">夜間</button>
+    </div>
+  </header>
+
+  <div id="reader-wrap">
+    <nav id="toc-panel">
+      <h3>目錄</h3>
+      <ul id="toc-list"></ul>
+    </nav>
+    <div id="loading">正在載入電子書內容...</div>
+    <div id="viewer"></div>
+  </div>
+
+  <footer>
+    <button id="btn-prev" type="button">← 上一頁</button>
+    <span id="status"></span>
+    <button id="btn-next" type="button">下一頁 →</button>
+  </footer>
+
+  <script>
+    const BOOKS = {
+      gujin: {
+        title: "另一個自己：古今與獨白",
+        file: "./another_myself_gujin.epub"
+      },
+      weiguang: {
+        title: "另一個自己：微光與長夜",
+        file: "./another_myself_weiguang.epub"
+      }
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const bookKey = BOOKS[params.get("book")] ? params.get("book") : "gujin";
+    const info = BOOKS[bookKey];
+
+    document.title = info.title + "｜線上閱讀";
+    document.getElementById("header-title").textContent = info.title;
+
+    const storageKeyPos = "epub_pos_" + bookKey;
+    const storageKeyFont = "epub_font_size";
+    const storageKeyTheme = "epub_theme";
+
+    let fontSize = parseInt(localStorage.getItem(storageKeyFont) || "100", 10);
+    let isDark = localStorage.getItem(storageKeyTheme) === "dark";
+
+    const book = ePub(info.file);
+    const rendition = book.renderTo("viewer", {
+      width: "100%",
+      height: "100%",
+      spread: "none",
+      flow: "paginated"
+    });
+
+    function applyTheme() {
+      document.body.classList.toggle("dark", isDark);
+      document.getElementById("btn-theme").textContent = isDark ? "日間" : "夜間";
+      rendition.themes.register("custom", {
+        body: {
+          "color": isDark ? "#e0e0e0 !important" : "#222222 !important",
+          "background": isDark ? "#1a1a1a !important" : "#f6f5f1 !important"
+        },
+        "h1, h2, h3, p, div, span, li": {
+          "color": isDark ? "#e0e0e0 !important" : "inherit"
+        }
+      });
+      rendition.themes.select("custom");
+      rendition.themes.fontSize(fontSize + "%");
+    }
+
+    const savedCfi = localStorage.getItem(storageKeyPos);
+    rendition.display(savedCfi || undefined).then(() => {
+      document.getElementById("loading").style.display = "none";
+      applyTheme();
+    });
+
+    rendition.on("relocated", (location) => {
+      if (location && location.start && location.start.cfi) {
+        localStorage.setItem(storageKeyPos, location.start.cfi);
+      }
+      if (book.locations && book.locations.length()) {
+        const pct = Math.round(book.locations.percentageFromCfi(location.start.cfi) * 100);
+        document.getElementById("status").textContent = pct + "%";
+      }
+    });
+
+    book.ready.then(() => {
+      return book.locations.generate(1024);
+    }).catch(() => {});
+
+    book.loaded.navigation.then((nav) => {
+      const tocList = document.getElementById("toc-list");
+      nav.toc.forEach((chapter) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = "#";
+        a.textContent = chapter.label.trim();
+        a.onclick = (e) => {
+          e.preventDefault();
+          rendition.display(chapter.href);
+          document.getElementById("toc-panel").classList.remove("open");
+        };
+        li.appendChild(a);
+        tocList.appendChild(li);
+      });
+    });
+
+    document.getElementById("btn-prev").onclick = () => rendition.prev();
+    document.getElementById("btn-next").onclick = () => rendition.next();
+    document.getElementById("btn-toc").onclick = () => {
+      document.getElementById("toc-panel").classList.toggle("open");
+    };
+    document.getElementById("btn-font-inc").onclick = () => {
+      fontSize = Math.min(160, fontSize + 10);
+      localStorage.setItem(storageKeyFont, fontSize);
+      rendition.themes.fontSize(fontSize + "%");
+    };
+    document.getElementById("btn-font-dec").onclick = () => {
+      fontSize = Math.max(80, fontSize - 10);
+      localStorage.setItem(storageKeyFont, fontSize);
+      rendition.themes.fontSize(fontSize + "%");
+    };
+    document.getElementById("btn-theme").onclick = () => {
+      isDark = !isDark;
+      localStorage.setItem(storageKeyTheme, isDark ? "dark" : "light");
+      applyTheme();
+    };
+
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft") rendition.prev();
+      if (e.key === "ArrowRight") rendition.next();
+    });
+  </script>
+</body>
+</html>
