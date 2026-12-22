@@ -92,21 +92,39 @@
     .meta-list li {
       margin-bottom: 0.35rem;
     }
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .btn-read,
     .btn-download {
       display: block;
       width: 100%;
       text-align: center;
-      background-color: var(--accent);
-      color: #ffffff;
       text-decoration: none;
       padding: 0.78rem 1rem;
       border-radius: 6px;
       font-size: 0.98rem;
       letter-spacing: 0.08em;
-      transition: background-color 0.2s ease;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-read {
+      background-color: var(--accent);
+      color: #ffffff;
+      border: 1px solid var(--accent);
+    }
+    .btn-read:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-download {
+      background-color: #ffffff;
+      color: var(--accent);
+      border: 1px solid var(--accent);
     }
     .btn-download:hover {
-      background-color: var(--accent-hover);
+      background-color: #f0eeea;
     }
     .license-box {
       background: var(--card);
@@ -158,7 +176,10 @@
             <li><strong>授權：</strong>CC BY-NC 4.0</li>
           </ul>
         </div>
-        <a class="btn-download" href="./another_myself_gujin.epub" download>下載 EPUB 電子書</a>
+        <div class="btn-group">
+          <a class="btn-read" href="./reader.html?book=gujin">線上閱讀</a>
+          <a class="btn-download" href="./another_myself_gujin.epub" download>下載 EPUB 電子書</a>
+        </div>
       </article>
 
       <article class="book-card">
@@ -173,7 +194,10 @@
             <li><strong>授權：</strong>CC BY-NC 4.0</li>
           </ul>
         </div>
-        <a class="btn-download" href="./another_myself_weiguang.epub" download>下載 EPUB 電子書</a>
+        <div class="btn-group">
+          <a class="btn-read" href="./reader.html?book=weiguang">線上閱讀</a>
+          <a class="btn-download" href="./another_myself_weiguang.epub" download>下載 EPUB 電子書</a>
+        </div>
       </article>
     </main>
 
