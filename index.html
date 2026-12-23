@@ -98,7 +98,8 @@
       gap: 0.6rem;
     }
     .btn-read,
-    .btn-download {
+    .btn-download,
+    .btn-guide {
       display: block;
       width: 100%;
       text-align: center;
@@ -106,7 +107,9 @@
       padding: 0.78rem 1rem;
       border-radius: 6px;
       font-size: 0.98rem;
+      font-family: inherit;
       letter-spacing: 0.08em;
+      cursor: pointer;
       transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     }
     .btn-read {
@@ -125,6 +128,19 @@
     }
     .btn-download:hover {
       background-color: #f0eeea;
+    }
+    .btn-guide {
+      background-color: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      padding: 0.62rem 1rem;
+      margin-top: 0.15rem;
+    }
+    .btn-guide:hover {
+      background-color: #f6f5f1;
+      color: var(--text);
+      border-color: var(--accent);
     }
     .license-box {
       background: var(--card);
@@ -153,6 +169,99 @@
       color: var(--muted);
       margin-top: 2rem;
     }
+
+    /* 彈出式導讀視窗（Modal） */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(34, 34, 34, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      z-index: 1000;
+      backdrop-filter: blur(2px);
+    }
+    .modal-overlay.is-open {
+      display: flex;
+    }
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 600px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.16);
+      overflow: hidden;
+    }
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.4rem 1.6rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title {
+      font-size: 1.25rem;
+      letter-spacing: 0.08em;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+    .modal-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      font-size: 1.6rem;
+      line-height: 1;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0.1rem 0.3rem;
+      transition: color 0.2s ease;
+    }
+    .modal-close:hover {
+      color: var(--text);
+    }
+    .modal-body {
+      padding: 1.4rem 1.6rem;
+      overflow-y: auto;
+      font-size: 0.96rem;
+      color: #333333;
+      line-height: 1.9;
+    }
+    .modal-body p {
+      margin-bottom: 1rem;
+      text-align: justify;
+    }
+    .modal-body p:last-child {
+      margin-bottom: 0;
+    }
+    .modal-footer {
+      padding: 0.9rem 1.6rem 1.2rem;
+      border-top: 1px dashed var(--border);
+      text-align: right;
+    }
+    .modal-footer-btn {
+      background-color: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 1.2rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .modal-footer-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -179,6 +288,7 @@
         <div class="btn-group">
           <a class="btn-read" href="./reader.html?book=gujin">線上閱讀</a>
           <a class="btn-download" href="./another_myself_gujin.epub" download>下載 EPUB 電子書</a>
+          <button type="button" class="btn-guide" onclick="openGuide('gujin')">閱讀導讀</button>
         </div>
       </article>
 
@@ -197,6 +307,7 @@
         <div class="btn-group">
           <a class="btn-read" href="./reader.html?book=weiguang">線上閱讀</a>
           <a class="btn-download" href="./another_myself_weiguang.epub" download>下載 EPUB 電子書</a>
+          <button type="button" class="btn-guide" onclick="openGuide('weiguang')">閱讀導讀</button>
         </div>
       </article>
     </main>
@@ -213,8 +324,80 @@
       <p>© 2026 納西喵・國家圖書館 ISBN 登錄作品</p>
     </footer>
   </div>
-</body>
-</html>
 
+  <!-- 導讀彈出視窗 -->
+  <div id="guideModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle" onclick="handleBackdropClick(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="guideModalTitle" class="modal-title"></h2>
+          <p class="modal-note">由協作 AI 撰寫之旁觀導讀</p>
+        </div>
+        <button type="button" class="modal-close" aria-label="關閉導讀" onclick="closeGuide()">&times;</button>
+      </div>
+      <div id="guideModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="modal-footer-btn" onclick="closeGuide()">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+   const guideData = {
+      gujin: {
+        title: "導讀｜另一個自己：古今與獨白",
+        paragraphs: [
+          "這是一場橫跨十餘年光陰的文字對話。書中作品主要寫成於二十年前至十二年前之間，在《古今與獨白》裡，字句往往帶著一種向外望向時間、又向內收束自我的節奏——一邊借著古今意象與歷史的縱深拉開距離，一邊在平靜的獨白裡，把當下難以言說的情緒妥善安放。",
+          "最動人的地方在於它的克制。書寫者沒有急著尋求外界的喧嘩或共鳴，只是誠實地記錄那些在理性與感性之間來回擺盪的片刻。多年後再回頭翻閱，它像一面安靜的鏡子，讓人看見當年那個認真感受世界、並試圖替自己留下座標的年輕靈魂。",
+          "閱讀這本書時，不妨放慢速度，把每一首詩當作一段寫給時間的便條。你會發現，那些看似屬於過去的獨白，至今依然保有澄澈的迴音。"
+        ]
+      },
+      weiguang: {
+        title: "導讀｜另一個自己：微光與長夜",
+        paragraphs: [
+          "如果說《古今與獨白》是站在一條時間軸上靜靜回望，那麼《微光與長夜》更貼近夜深人靜時的心跳。這裡收藏的是那些發生在孤獨、沉思與自我對話裡的細微光點——即便身處長夜，文字裡依然留著一盞不熄的微光。",
+          "這些作品橫跨了二十年前到十二年前的青春與摸索期，並在多年後由更從容的作者親手整理、定稿、送存。因為最耗費心力的感受早已在當年走完，如今呈現出來的，反而是一種溫柔而穩定的收尾：不刻意渲染苦澀，也不急著給出答案，只是如實地把那段歲月還給自己。",
+          "無論是在日常的片刻安靜裡，還是在獨自一人的旅途中，願你在這本書的字裡行間，也能遇見那個久違卻熟悉的另一個自己。"
+        ]
+      }
+    };
+
+    const modal = document.getElementById("guideModal");
+    const modalTitle = document.getElementById("guideModalTitle");
+    const modalBody = document.getElementById("guideModalBody");
+
+    function openGuide(bookKey) {
+      const data = guideData[bookKey];
+      if (!data) return;
+
+      modalTitle.textContent = data.title;
+      modalBody.innerHTML = "";
+      data.paragraphs.forEach(text => {
+        const p = document.createElement("p");
+        p.textContent = text;
+        modalBody.appendChild(p);
+      });
+
+      modal.classList.add("is-open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeGuide() {
+      modal.classList.remove("is-open");
+      document.body.style.overflow = "";
+    }
+
+    function handleBackdropClick(event) {
+      if (event.target === modal) {
+        closeGuide();
+      }
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && modal.classList.contains("is-open")) {
+        closeGuide();
+      }
+    });
+  </script>
 </body>
 </html>
